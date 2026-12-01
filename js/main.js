@@ -306,10 +306,33 @@ function followupsFor(item) {
   return first ? FOLLOWUPS[first.href] : ['What services do you offer?', 'Book a consultation'];
 }
 
+// The conversation is kept in sessionStorage so it survives moving
+// between pages (every page reloads the widget) and lasts until the
+// browser tab is closed. Storage can be unavailable (private modes,
+// blocked site data), so every access is guarded and the chat still
+// works in memory without it.
+const CHAT_STORE_KEY = 'cus-assistant-session-v1';
+const CHAT_MAX_MESSAGES = 60;
+const chatStore = {
+  load() {
+    try {
+      const data = JSON.parse(sessionStorage.getItem(CHAT_STORE_KEY) || 'null');
+      return data && Array.isArray(data.messages) ? data : null;
+    } catch (_) { return null; }
+  },
+  save(data) {
+    try { sessionStorage.setItem(CHAT_STORE_KEY, JSON.stringify(data)); } catch (_) { /* storage full or blocked */ }
+  },
+  clear() {
+    try { sessionStorage.removeItem(CHAT_STORE_KEY); } catch (_) { /* ignore */ }
+  }
+};
+
 const CHAT = {
   el: {},
   booted: false,
   history: [],
+  transcript: [],   // [{ who, text, actions?, followups? }] — what is rendered
   init() {
     this.el.launcher = document.getElementById('chat-launcher');
     this.el.panel = document.getElementById('chat-panel');
@@ -326,17 +349,67 @@ const CHAT = {
     document.querySelectorAll('.sugg').forEach(s =>
       s.addEventListener('click', () => { this.el.input.value = s.textContent; this.submit(); })
     );
+    this.addResetButton();
+    this.restore();
   },
-  toggle(force) {
+  // Rebuild the conversation from this browser session, if there is one.
+  restore() {
+    const saved = chatStore.load();
+    if (!saved || !saved.messages.length) return;
+    this.booted = true;
+    const last = saved.messages.length - 1;
+    saved.messages.forEach((m, i) => {
+      if (!m || typeof m.text !== 'string' || (m.who !== 'user' && m.who !== 'bot')) return;
+      // Only the latest answer keeps its follow-up chips, as in a live chat.
+      this.add(m.text, m.who, m.actions, i === last ? m.followups : null, true);
+    });
+    this.history = Array.isArray(saved.history) ? saved.history.slice(-CHAT_MAX_MESSAGES) : [];
+    if (saved.open) this.toggle(true, true);
+  },
+  persist() {
+    this.transcript = this.transcript.slice(-CHAT_MAX_MESSAGES);
+    this.history = this.history.slice(-CHAT_MAX_MESSAGES);
+    chatStore.save({
+      messages: this.transcript,
+      history: this.history,
+      open: this.el.panel.classList.contains('open')
+    });
+  },
+  addResetButton() {
+    if (!this.el.close || document.getElementById('chat-reset')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'chat-reset';
+    b.className = 'chat-reset';
+    b.textContent = 'New chat';
+    b.setAttribute('aria-label', 'Start a new conversation');
+    b.addEventListener('click', () => this.reset());
+    const group = document.createElement('div');
+    group.className = 'chat-head-actions';
+    this.el.close.parentNode.insertBefore(group, this.el.close);
+    group.appendChild(b);
+    group.appendChild(this.el.close);
+  },
+  reset() {
+    chatStore.clear();
+    this.transcript = [];
+    this.history = [];
+    this.el.body.innerHTML = '';
+    this.booted = false;
+    this.toggle(true);
+  },
+  toggle(force, restoring) {
     const open = force !== undefined ? force : !this.el.panel.classList.contains('open');
     this.el.panel.classList.toggle('open', open);
     if (open && !this.booted) {
       this.booted = true;
       this.bot("Hi! I'm the CUS Solution assistant. I can answer questions about our services, industries, and careers — and help you book a consultation or reach the team. What can I help you with?");
     }
-    if (open) setTimeout(() => this.el.input.focus(), 250);
+    // Reopened after a page change: don't steal focus from the new page.
+    if (open && !restoring) setTimeout(() => this.el.input.focus(), 250);
+    this.persist();
   },
-  add(text, who, actions, followups) {
+  add(text, who, actions, followups, restoring) {
     const m = document.createElement('div');
     m.className = 'msg ' + who;
     const t = document.createElement('span');
@@ -364,7 +437,7 @@ const CHAT = {
         b.className = 'sugg';
         b.textContent = f;
         b.addEventListener('click', () => {
-          document.querySelectorAll('.chat-followups').forEach(n => n.remove());
+          this.clearFollowups();
           this.el.input.value = f; this.submit();
         });
         fw.appendChild(b);
@@ -373,9 +446,18 @@ const CHAT = {
     }
     this.el.body.appendChild(m);
     this.el.body.scrollTop = this.el.body.scrollHeight;
+    // Record real messages (not the typing indicator) so they survive navigation.
+    if (text) {
+      this.transcript.push({ who, text, actions: actions || [], followups: followups || [] });
+      if (!restoring) this.persist();
+    }
     return m;
   },
   bot(text, actions, followups) { this.add(text, 'bot', actions, followups); },
+  clearFollowups() {
+    document.querySelectorAll('.chat-followups').forEach(n => n.remove());
+    this.transcript.forEach(m => { m.followups = []; });
+  },
   matchKB(q) {
     const ql = q.toLowerCase();
     let best = null, bestScore = 0;
@@ -399,8 +481,8 @@ const CHAT = {
   submit() {
     const q = this.el.input.value.trim();
     if (!q) return;
-    this.add(q, 'user');
     this.history.push({ role: 'user', text: q });
+    this.add(q, 'user');
     this.el.input.value = '';
     const typing = this.add('', 'bot');
     typing.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
@@ -409,9 +491,9 @@ const CHAT = {
       const wait = Math.max(0, 500 - (Date.now() - started));
       setTimeout(() => {
         typing.remove();
-        document.querySelectorAll('.chat-followups').forEach(n => n.remove());
-        this.bot(reply.text, reply.actions, reply.followups);
+        this.clearFollowups();
         this.history.push({ role: 'assistant', text: reply.text });
+        this.bot(reply.text, reply.actions, reply.followups);
       }, wait);
     });
   }

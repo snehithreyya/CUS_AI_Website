@@ -237,3 +237,13 @@ main:focus { outline: none; }
 .msg .chat-followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .chat-followups .sugg { font-family: inherit; font-size: .75rem; }
 .chat-followups .sugg:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+
+/* Assistant header: "New chat" + close */
+.chat-head-actions { display: flex; align-items: center; gap: 10px; }
+.chat-reset {
+  font: inherit; font-size: .75rem; font-weight: 600; color: #e2e8f0;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px; padding: 4px 10px; cursor: pointer;
+}
+.chat-reset:hover { background: rgba(255,255,255,.2); color: #fff; }
+.chat-reset:focus-visible { outline: 2px solid var(--cyan-400, #38bdf8); outline-offset: 2px; }

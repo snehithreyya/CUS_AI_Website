@@ -2,6 +2,13 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 39 (follow-up) — 2026-12-01
+- **AI assistant remembers the conversation for the whole browser session** (requested by Snehith). Previously every page navigation reloaded the widget and wiped the chat.
+  - `js/main.js`: the transcript (messages, action buttons, latest follow-up chips), the RAG `history` and the panel's open/closed state are saved to `sessionStorage` (`cus-assistant-session-v1`, capped at 60 messages) after every message and toggle, and restored on each page load. If the chat was open it reopens on the next page without stealing focus. Storage access is wrapped in try/catch so the chat still works in memory where storage is blocked.
+  - New "New chat" button in the assistant header (injected by `main.js`, so no page markup changed) clears the saved conversation and restarts with the greeting. Styles in `css/styles.css` (`.chat-head-actions`, `.chat-reset`).
+  - Privacy Policy sections 2 and 5 now say the chat is kept in session storage for that tab only, never sent anywhere, and cleared on tab close or "New chat"; last-updated date and sitemap `lastmod` bumped.
+- Verified with Playwright: a two-question chat on the home page reappears identically on about.html with the panel open and one set of follow-up chips; a closed panel stays closed across navigation; history keeps growing across pages; "New chat" resets to the greeting and stays reset after reload; a fresh browser session starts empty; no page errors. `node --check js/main.js` and `npm run check` (0 errors) pass.
+
 ## Day 39 — 2026-12-01
 - **Automated site checks in CI** — closes the "automated link/HTML validation step" Next-up item, so the manual checks every past entry described now run on every push and pull request.
   - New `scripts/check-site.mjs` (zero dependencies, Node >= 18): HTML tag balance with line numbers; `<html lang>`, viewport, meta description and canonical present; canonical and `og:url` match the page's real URL; exactly one `<title>` and one `<h1>`; no duplicate ids; every `<img>` has `alt`; `target="_blank"` links carry `rel="noopener"`; JSON-LD parses; every local `href`/`src`/`srcset` resolves and every `#fragment` exists on its target page; root-relative URLs are rejected (they break under the `/CUS_AI_Website/` Pages path); `.html` links inside `js/main.js` (assistant actions) exist; `sitemap.xml` lists every indexable page, no `noindex` pages, no duplicates, valid `lastmod`; `robots.txt` points at the sitemap; `feed.xml` item links exist; both `lighthouserc*.json` files audit every page.
