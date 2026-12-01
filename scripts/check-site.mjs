@@ -1,0 +1,282 @@
+#!/usr/bin/env node
+// Static site checks for the CUS Solution website. Zero dependencies (Node >= 18).
+//
+// Run with `npm run check`. Exits non-zero when any error is found, so CI can gate on it.
+//
+// What it checks:
+//   1. HTML structure: balanced tags, one <title>, one <h1>, <html lang>, meta description,
+//      viewport, canonical URL, no duplicate ids, every <img> has an alt attribute,
+//      JSON-LD blocks parse, target="_blank" links carry rel="noopener".
+//   2. Links: every local href/src (pages, CSS, JS, images, fonts, feeds) resolves to a file,
+//      and every #fragment link points at an id that exists on the target page.
+//   3. Assistant links: every *.html page referenced from js/main.js exists.
+//   4. Sitemap: every indexable page is listed, every listed URL exists, XML parses.
+//   5. RSS feed: every local article link in feed.xml exists.
+//   6. Lighthouse configs: every page is audited by both lighthouserc*.json files.
+
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join, dirname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), '..'));
+const SITE_URL = 'https://snehithreyya.github.io/CUS_AI_Website/';
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link',
+  'meta', 'param', 'source', 'track', 'wbr']);
+// Elements whose end tag HTML lets you omit; we still require them, but never auto-close others.
+const RAW_TEXT = new Set(['script', 'style']);
+
+const errors = [];
+const warnings = [];
+const err = (file, msg) => errors.push(`${file}: ${msg}`);
+const warn = (file, msg) => warnings.push(`${file}: ${msg}`);
+
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+const pages = readdirSync(ROOT).filter((f) => f.endsWith('.html')).sort();
+
+// ---------------------------------------------------------------- parsing helpers
+
+function decode(s) {
+  return s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
+
+function parseAttrs(src) {
+  const attrs = {};
+  const re = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+  let m;
+  while ((m = re.exec(src))) attrs[m[1].toLowerCase()] = decode(m[2] ?? m[3] ?? m[4] ?? '');
+  return attrs;
+}
+
+/** Tokenise an HTML document into start/end tags plus raw-text blocks. */
+function parse(html) {
+  const tags = [];
+  const scripts = [];
+  let i = 0;
+  let line = 1;
+  const re = /<!--[\s\S]*?-->|<!DOCTYPE[^>]*>|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    line += (html.slice(i, m.index).match(/\n/g) || []).length;
+    i = m.index;
+    if (m[1]) {
+      tags.push({ type: 'end', name: m[1].toLowerCase(), line });
+    } else if (m[2]) {
+      const name = m[2].toLowerCase();
+      const attrs = parseAttrs(m[3] || '');
+      tags.push({ type: 'start', name, attrs, selfClosing: !!m[4], line });
+      if (RAW_TEXT.has(name)) {
+        const close = html.toLowerCase().indexOf(`</${name}`, re.lastIndex);
+        if (close === -1) { tags.push({ type: 'unclosed-raw', name, line }); break; }
+        scripts.push({ name, attrs, body: html.slice(re.lastIndex, close), line });
+        re.lastIndex = close;
+      }
+    }
+  }
+  return { tags, scripts };
+}
+
+function checkBalance(file, tags) {
+  const stack = [];
+  for (const t of tags) {
+    if (t.type === 'unclosed-raw') { err(file, `<${t.name}> opened on line ${t.line} is never closed`); continue; }
+    if (t.type === 'start') {
+      if (!VOID.has(t.name) && !t.selfClosing) stack.push(t);
+      continue;
+    }
+    if (VOID.has(t.name)) { err(file, `line ${t.line}: stray end tag </${t.name}> for a void element`); continue; }
+    const top = stack[stack.length - 1];
+    if (top && top.name === t.name) { stack.pop(); continue; }
+    const idx = stack.map((s) => s.name).lastIndexOf(t.name);
+    if (idx === -1) {
+      err(file, `line ${t.line}: </${t.name}> has no matching open tag`);
+    } else {
+      for (const open of stack.splice(idx).slice(1)) {
+        err(file, `line ${open.line}: <${open.name}> is not closed before </${t.name}> on line ${t.line}`);
+      }
+    }
+  }
+  for (const open of stack) err(file, `line ${open.line}: <${open.name}> is never closed`);
+}
+
+// ---------------------------------------------------------------- per-page checks
+
+const idsByPage = new Map();
+const linksByPage = new Map();
+const pageMeta = new Map();
+
+for (const file of pages) {
+  const html = read(file);
+  const { tags, scripts } = parse(html);
+  checkBalance(file, tags);
+
+  const starts = tags.filter((t) => t.type === 'start');
+  const byName = (n) => starts.filter((t) => t.name === n);
+
+  const htmlTag = byName('html')[0];
+  if (!htmlTag?.attrs.lang) err(file, '<html> is missing a lang attribute');
+
+  const titles = byName('title');
+  if (titles.length !== 1) err(file, `expected exactly 1 <title>, found ${titles.length}`);
+
+  const h1s = byName('h1');
+  if (h1s.length !== 1) err(file, `expected exactly 1 <h1>, found ${h1s.length}`);
+
+  const metas = byName('meta');
+  const metaNamed = (n) => metas.find((t) => (t.attrs.name || '').toLowerCase() === n);
+  if (!metaNamed('viewport')) err(file, 'missing <meta name="viewport">');
+  const desc = metaNamed('description');
+  if (!desc?.attrs.content?.trim()) err(file, 'missing or empty <meta name="description">');
+  const robots = (metaNamed('robots')?.attrs.content || '').toLowerCase();
+  const noindex = robots.includes('noindex');
+
+  const canonical = byName('link').find((t) => (t.attrs.rel || '').split(/\s+/).includes('canonical'));
+  if (!canonical) {
+    if (!noindex) err(file, 'missing <link rel="canonical">');
+  } else {
+    const expected = file === 'index.html' ? SITE_URL : SITE_URL + file;
+    if (canonical.attrs.href !== expected) err(file, `canonical is ${canonical.attrs.href}, expected ${expected}`);
+  }
+  const ogUrl = metas.find((t) => t.attrs.property === 'og:url');
+  if (!noindex && ogUrl && canonical && ogUrl.attrs.content !== canonical.attrs.href) {
+    err(file, `og:url (${ogUrl.attrs.content}) does not match canonical (${canonical.attrs.href})`);
+  }
+
+  const ids = new Map();
+  for (const t of starts) {
+    if (t.attrs.id === undefined) continue;
+    if (ids.has(t.attrs.id)) err(file, `line ${t.line}: duplicate id="${t.attrs.id}" (first on line ${ids.get(t.attrs.id)})`);
+    else ids.set(t.attrs.id, t.line);
+  }
+  idsByPage.set(file, new Set(ids.keys()));
+
+  for (const img of byName('img')) {
+    if (img.attrs.alt === undefined) err(file, `line ${img.line}: <img src="${img.attrs.src}"> has no alt attribute`);
+  }
+
+  for (const a of byName('a')) {
+    if ((a.attrs.target || '') === '_blank' && !/noopener|noreferrer/.test(a.attrs.rel || '')) {
+      err(file, `line ${a.line}: target="_blank" link to ${a.attrs.href} lacks rel="noopener"`);
+    }
+  }
+
+  for (const s of scripts) {
+    if ((s.attrs.type || '') !== 'application/ld+json') continue;
+    try { JSON.parse(s.body); } catch (e) { err(file, `line ${s.line}: JSON-LD does not parse (${e.message})`); }
+  }
+
+  const links = [];
+  for (const t of starts) {
+    for (const attr of ['href', 'src', 'poster']) {
+      if (t.attrs[attr] !== undefined) links.push({ url: t.attrs[attr], line: t.line, tag: t.name });
+    }
+    if (t.attrs.srcset) {
+      for (const part of t.attrs.srcset.split(',')) {
+        const url = part.trim().split(/\s+/)[0];
+        if (url) links.push({ url, line: t.line, tag: t.name });
+      }
+    }
+  }
+  linksByPage.set(file, links);
+  pageMeta.set(file, { noindex });
+}
+
+// ---------------------------------------------------------------- link resolution
+
+function resolveLocal(fromFile, url, where) {
+  if (!url || /^(https?:|mailto:|tel:|data:|javascript:|\/\/)/i.test(url)) return;
+  if (url.startsWith('/')) { err(where, `root-relative URL "${url}" breaks on the /CUS_AI_Website/ Pages path`); return; }
+  const [pathPart, frag] = url.split('#');
+  const path = decodeURIComponent(pathPart.split('?')[0]);
+  let target = path === '' ? fromFile : normalize(join(dirname(fromFile), path));
+  if (target.startsWith('..')) { err(where, `"${url}" points outside the site`); return; }
+  const abs = join(ROOT, target);
+  if (!existsSync(abs)) { err(where, `broken local link "${url}"`); return; }
+  if (statSync(abs).isDirectory()) {
+    target = join(target, 'index.html');
+    if (!existsSync(join(ROOT, target))) { err(where, `"${url}" is a directory without index.html`); return; }
+  }
+  if (frag && frag !== 'top' && target.endsWith('.html')) {
+    const ids = idsByPage.get(target);
+    if (ids && !ids.has(decodeURIComponent(frag))) err(where, `"${url}" points at #${frag}, which does not exist on ${target}`);
+  }
+}
+
+for (const [file, links] of linksByPage) {
+  for (const l of links) {
+    if (l.url === '#') continue;
+    resolveLocal(file, l.url, `${file} line ${l.line}`);
+  }
+}
+
+// ---------------------------------------------------------------- assistant (js/main.js)
+
+if (existsSync(join(ROOT, 'js/main.js'))) {
+  const js = read('js/main.js');
+  const refs = new Set(js.match(/[\w-]+\.html(?:#[\w-]+)?/g) || []);
+  for (const ref of refs) resolveLocal('index.html', ref, 'js/main.js');
+}
+
+// ---------------------------------------------------------------- sitemap + feed
+
+const indexable = pages.filter((p) => !pageMeta.get(p).noindex);
+const urlToFile = (u) => {
+  if (!u.startsWith(SITE_URL)) return null;
+  const rest = u.slice(SITE_URL.length);
+  return rest === '' ? 'index.html' : rest;
+};
+
+if (existsSync(join(ROOT, 'sitemap.xml'))) {
+  const xml = read('sitemap.xml');
+  if (!/^<\?xml[^>]*\?>\s*<urlset[\s>]/.test(xml) || !/<\/urlset>\s*$/.test(xml)) err('sitemap.xml', 'not a well-formed <urlset> document');
+  const opens = (xml.match(/<url>/g) || []).length;
+  const closes = (xml.match(/<\/url>/g) || []).length;
+  if (opens !== closes) err('sitemap.xml', `${opens} <url> vs ${closes} </url>`);
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim());
+  const listed = new Set();
+  for (const loc of locs) {
+    const f = urlToFile(loc);
+    if (!f) { err('sitemap.xml', `<loc> ${loc} is not under ${SITE_URL}`); continue; }
+    if (listed.has(f)) err('sitemap.xml', `${loc} is listed twice`);
+    listed.add(f);
+    if (!existsSync(join(ROOT, f))) err('sitemap.xml', `${loc} has no matching file`);
+    else if (pageMeta.get(f)?.noindex) err('sitemap.xml', `${loc} is noindex and should not be listed`);
+  }
+  for (const p of indexable) if (!listed.has(p)) err('sitemap.xml', `indexable page ${p} is missing`);
+  for (const m of xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(m[1])) err('sitemap.xml', `lastmod "${m[1]}" is not YYYY-MM-DD`);
+  }
+} else {
+  err('sitemap.xml', 'file is missing');
+}
+
+if (existsSync(join(ROOT, 'robots.txt')) && !/Sitemap:\s*\S+sitemap\.xml/i.test(read('robots.txt'))) {
+  err('robots.txt', 'does not point crawlers at sitemap.xml');
+}
+
+if (existsSync(join(ROOT, 'feed.xml'))) {
+  const feed = read('feed.xml');
+  for (const m of feed.matchAll(/<link>([^<]+)<\/link>/g)) {
+    const f = urlToFile(m[1].trim());
+    if (f !== null && !existsSync(join(ROOT, f))) err('feed.xml', `item link ${m[1]} has no matching file`);
+  }
+}
+
+// ---------------------------------------------------------------- Lighthouse coverage
+
+for (const cfg of ['lighthouserc.json', 'lighthouserc.mobile.json']) {
+  if (!existsSync(join(ROOT, cfg))) continue;
+  let urls = [];
+  try { urls = JSON.parse(read(cfg)).ci.collect.url || []; } catch (e) { err(cfg, `does not parse (${e.message})`); continue; }
+  const audited = new Set(urls.map((u) => u.replace(/^https?:\/\/[^/]+\//, '')));
+  for (const p of pages) if (!audited.has(p)) err(cfg, `page ${p} is not audited (add http://localhost/${p})`);
+  for (const a of audited) if (!pages.includes(a)) err(cfg, `audits ${a}, which does not exist`);
+}
+
+// ---------------------------------------------------------------- report
+
+for (const w of warnings) console.warn(`warning  ${w}`);
+for (const e of errors) console.error(`error    ${e}`);
+const linkCount = [...linksByPage.values()].reduce((n, l) => n + l.length, 0);
+console.log(`\nChecked ${pages.length} pages, ${linkCount} links/assets: ${errors.length} error(s), ${warnings.length} warning(s).`);
+process.exit(errors.length ? 1 : 0);

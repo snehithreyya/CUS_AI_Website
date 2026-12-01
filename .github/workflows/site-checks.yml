@@ -1,0 +1,40 @@
+name: Site checks
+
+# Fast structural gate that runs before anything else is worth looking at: HTML tag balance,
+# required head tags, duplicate ids, image alt text, JSON-LD validity, every local link and
+# #fragment, assistant page links, sitemap/feed coverage, Lighthouse page coverage, and a
+# syntax check of the site JavaScript. No dependencies to install, finishes in seconds.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: HTML, links and sitemap
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax-check JavaScript
+        run: |
+          node --check js/main.js
+          node --check scripts/check-site.mjs
+
+      - name: Validate pages, links, sitemap and feed
+        run: node scripts/check-site.mjs

@@ -1,8 +1,9 @@
 {
   "name": "cus-ai-website",
   "private": true,
-  "description": "CUS Solution marketing site \u2014 static HTML. npm is only used to precompile Tailwind CSS.",
+  "description": "CUS Solution marketing site — static HTML. npm is only used to precompile Tailwind CSS.",
   "scripts": {
+    "check": "node --check js/main.js && node scripts/check-site.mjs",
     "build:css": "tailwindcss -c tailwind.config.js -i src/tailwind.css -o css/tailwind.css --minify",
     "watch:css": "tailwindcss -c tailwind.config.js -i src/tailwind.css -o css/tailwind.css --watch",
     "lighthouse": "npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json",

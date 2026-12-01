@@ -2,6 +2,21 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 39 — 2026-12-01
+- **Automated site checks in CI** — closes the "automated link/HTML validation step" Next-up item, so the manual checks every past entry described now run on every push and pull request.
+  - New `scripts/check-site.mjs` (zero dependencies, Node >= 18): HTML tag balance with line numbers; `<html lang>`, viewport, meta description and canonical present; canonical and `og:url` match the page's real URL; exactly one `<title>` and one `<h1>`; no duplicate ids; every `<img>` has `alt`; `target="_blank"` links carry `rel="noopener"`; JSON-LD parses; every local `href`/`src`/`srcset` resolves and every `#fragment` exists on its target page; root-relative URLs are rejected (they break under the `/CUS_AI_Website/` Pages path); `.html` links inside `js/main.js` (assistant actions) exist; `sitemap.xml` lists every indexable page, no `noindex` pages, no duplicates, valid `lastmod`; `robots.txt` points at the sitemap; `feed.xml` item links exist; both `lighthouserc*.json` files audit every page.
+  - New `.github/workflows/site-checks.yml` runs `node --check` on the JS plus the validator (no install, seconds).
+  - `npm run check` script; README gains a "Site checks" section.
+- Current site passes clean: 25 pages, 1,579 links/assets, 0 errors.
+- Verified the checker actually catches problems with a mutated copy of the site: a typo'd nav link, a missing `#fragment`, an unclosed `<section>`, a wrong sitemap URL, a page dropped from the mobile Lighthouse config, a broken assistant link, an `<img>` without alt and an unsafe `target="_blank"` were each reported with file and line, and the script exited 1.
+- Observation (not enforced): 19 pages have meta descriptions over 160 characters, which search results may truncate.
+
+### Next up
+- Tighten the 19 meta descriptions over ~160 characters, then add a length check to `check-site.mjs`.
+- Wire the booking scheduler placeholder to a real Calendly/Cal.com embed when an account URL is available.
+- Wire `ASSISTANT_CONFIG.ragEndpoint` to a live retrieval backend when available; add streaming responses.
+- Testimonials/social-proof section (real, attributable quotes only — none available yet).
+
 ## Day 38 — 2026-11-23
 - **Mobile Lighthouse pass + full-site coverage for the quality gate** — closes the "mobile-preset Lighthouse pass" Next-up item.
   - New `lighthouserc.mobile.json`: same assertions as desktop but with Lighthouse's default mobile emulation (Moto G-class viewport, simulated slow-4G + 4x CPU throttling).

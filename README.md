@@ -18,9 +18,11 @@ fonts/              Variable woff2 files (latin + latin-ext) and their OFL licen
 css/tailwind.css    Precompiled, minified Tailwind utilities (generated — do not edit by hand)
 src/tailwind.css    Tailwind entry point; tailwind.config.js holds the brand theme
 js/main.js          Nav, scroll reveal, and the AI assistant (RAG-ready client stub)
-.github/workflows/  deploy.yml publishes to Pages on push; lighthouse.yml runs the quality gate
+.github/workflows/  deploy.yml publishes to Pages on push; lighthouse.yml runs the quality gate;
+                    site-checks.yml runs the HTML/link validator
 lighthouserc.json   Lighthouse CI pages, score thresholds and page-weight budgets (desktop)
 lighthouserc.mobile.json  Same gate with Lighthouse's mobile emulation + throttling
+scripts/check-site.mjs    Dependency-free HTML, link, sitemap and feed validator (npm run check)
 PROGRESS.md         Running log of daily incremental work
 ```
 
@@ -43,6 +45,19 @@ npm run build:css  # or: npm run watch:css while editing
 
 The deploy workflow also rebuilds `css/tailwind.css` before publishing, so a forgotten local
 rebuild never ships stale styles.
+
+## Site checks
+`npm run check` (no install needed) runs `scripts/check-site.mjs`, and
+`.github/workflows/site-checks.yml` runs the same on every push and pull request. It fails on:
+unbalanced HTML tags; a missing `lang`, viewport, meta description, or canonical URL (and a
+canonical or `og:url` that does not match the page); anything other than one `<title>` and one
+`<h1>`; duplicate ids; images without `alt`; `target="_blank"` links without `rel="noopener"`;
+JSON-LD that does not parse; any local `href`/`src` that does not resolve, or a `#fragment` whose
+id is missing on the target page; root-relative URLs (they break under the `/CUS_AI_Website/`
+Pages path); `.html` links in the assistant script (`js/main.js`) that point nowhere; an
+indexable page missing from `sitemap.xml` (or a sitemap/feed URL with no file, or a `noindex`
+page listed); and a page that either Lighthouse config does not audit. When you add a page, run
+`npm run check` and it will tell you every place the new page still needs to be wired in.
 
 ## Quality gate (Lighthouse CI)
 `.github/workflows/lighthouse.yml` audits every page of the site (all 25, including the 404)
