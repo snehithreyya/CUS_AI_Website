@@ -2,6 +2,10 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 39 (follow-up 2) — 2026-12-01
+- **Deploy-time cache busting.** Snehith tested the chat-memory change right after it went live and still saw the old behavior. GitHub Pages serves `js/` and `css/` with `max-age=600`, so a browser that loaded the site before the deploy keeps running the old `main.js` for up to 10 minutes. `deploy.yml` now stamps every local stylesheet/script URL in the published HTML with the commit (`js/main.js?v=<sha7>`), so each deploy is fetched fresh. Source HTML in the repo is unchanged.
+- Re-verified on the live site (Chromium): clicking an answer button inside the chat ("Explore services") and then a header nav link both keep the conversation and the open panel. Also works from `file://`.
+
 ## Day 39 (follow-up) — 2026-12-01
 - **AI assistant remembers the conversation for the whole browser session** (requested by Snehith). Previously every page navigation reloaded the widget and wiped the chat.
   - `js/main.js`: the transcript (messages, action buttons, latest follow-up chips), the RAG `history` and the panel's open/closed state are saved to `sessionStorage` (`cus-assistant-session-v1`, capped at 60 messages) after every message and toggle, and restored on each page load. If the chat was open it reopens on the next page without stealing focus. Storage access is wrapped in try/catch so the chat still works in memory where storage is blocked.

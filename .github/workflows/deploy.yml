@@ -40,6 +40,18 @@ jobs:
           npm run build:css
           rm -rf node_modules
 
+      # Browsers keep js/ and css/ files for up to 10 minutes (GitHub Pages sends
+      # max-age=600), so visitors could run an old main.js right after a deploy.
+      # Stamp each local script/stylesheet URL with this commit so every deploy
+      # is fetched fresh. Only the published copy is changed, not the repo.
+      - name: Cache-bust local CSS and JS
+        run: |
+          v="${GITHUB_SHA::7}"
+          for f in *.html; do
+            sed -i -E "s#(href|src)=\"(css/[a-z-]+\.css|js/[a-z-]+\.js)\"#\1=\"\2?v=${v}\"#g" "$f"
+          done
+          grep -c "?v=${v}" index.html
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
