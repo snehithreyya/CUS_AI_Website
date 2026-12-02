@@ -50,7 +50,8 @@ rebuild never ships stale styles.
 `npm run check` (no install needed) runs `scripts/check-site.mjs`, and
 `.github/workflows/site-checks.yml` runs the same on every push and pull request. It fails on:
 unbalanced HTML tags; a missing `lang`, viewport, meta description, or canonical URL (and a
-canonical or `og:url` that does not match the page); anything other than one `<title>` and one
+canonical or `og:url` that does not match the page); a meta description outside 50–160
+characters, or an `og:`/`twitter:` description that is empty or over 200; anything other than one `<title>` and one
 `<h1>`; duplicate ids; images without `alt`; `target="_blank"` links without `rel="noopener"`;
 JSON-LD that does not parse; any local `href`/`src` that does not resolve, or a `#fragment` whose
 id is missing on the target page; root-relative URLs (they break under the `/CUS_AI_Website/`

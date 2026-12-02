@@ -5,6 +5,7 @@
 //
 // What it checks:
 //   1. HTML structure: balanced tags, one <title>, one <h1>, <html lang>, meta description,
+//      meta description length (50-160 chars; og/twitter descriptions <= 200),
 //      viewport, canonical URL, no duplicate ids, every <img> has an alt attribute,
 //      JSON-LD blocks parse, target="_blank" links carry rel="noopener".
 //   2. Links: every local href/src (pages, CSS, JS, images, fonts, feeds) resolves to a file,
@@ -24,6 +25,11 @@ const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input'
   'meta', 'param', 'source', 'track', 'wbr']);
 // Elements whose end tag HTML lets you omit; we still require them, but never auto-close others.
 const RAW_TEXT = new Set(['script', 'style']);
+
+// Meta description length limits (characters, counted as Unicode code points).
+const DESC_MIN = 50;
+const DESC_MAX = 160;
+const SOCIAL_DESC_MAX = 200;
 
 const errors = [];
 const warnings = [];
@@ -127,6 +133,18 @@ for (const file of pages) {
   if (!metaNamed('viewport')) err(file, 'missing <meta name="viewport">');
   const desc = metaNamed('description');
   if (!desc?.attrs.content?.trim()) err(file, 'missing or empty <meta name="description">');
+  else {
+    // Search results truncate snippets at roughly 155-160 characters; very short ones get replaced.
+    const len = [...desc.attrs.content.trim()].length;
+    if (len > DESC_MAX) err(file, `meta description is ${len} characters (max ${DESC_MAX}); search results will truncate it`);
+    if (len < DESC_MIN) err(file, `meta description is ${len} characters (min ${DESC_MIN}); too short to be a useful snippet`);
+  }
+  for (const key of ['og:description', 'twitter:description']) {
+    const tag = metas.find((t) => t.attrs.property === key || t.attrs.name === key);
+    const len = tag ? [...(tag.attrs.content || '').trim()].length : 0;
+    if (tag && !len) err(file, `empty <meta ${key}>`);
+    if (len > SOCIAL_DESC_MAX) err(file, `${key} is ${len} characters (max ${SOCIAL_DESC_MAX}); link previews will truncate it`);
+  }
   const robots = (metaNamed('robots')?.attrs.content || '').toLowerCase();
   const noindex = robots.includes('noindex');
 

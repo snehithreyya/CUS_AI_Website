@@ -2,6 +2,18 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 40 — 2026-12-02
+- **Search-snippet-length meta descriptions + an enforced limit** — closes the top "Next up" item.
+  - Rewrote all 22 meta descriptions that were over 160 characters to 131–150 characters, keeping each page's key services/terms and the brand name up front. Where a page's `og:description`, `twitter:description` or JSON-LD `description` reused the same long text (service-detail pages and Insights articles), they were updated to match, so link previews and structured data agree with the snippet.
+  - `scripts/check-site.mjs` now fails the build when a meta description is over 160 or under 50 characters, or when an `og:description`/`twitter:description` is empty or over 200 (counted as Unicode code points). README "Site checks" section updated.
+- Verified: `npm run check` passes (25 pages, 1,579 links/assets, 0 errors); a mutated copy with a 170-char description, an empty `og:description` and a 5-char description reported all three and exited 1; `node --check` on both scripts.
+
+### Next up
+- Wire the booking scheduler placeholder to a real Calendly/Cal.com embed when an account URL is available.
+- Wire `ASSISTANT_CONFIG.ragEndpoint` to a live retrieval backend when available; add streaming responses.
+- Testimonials/social-proof section (real, attributable quotes only — none available yet).
+- Review `<title>` lengths (keep under ~60 characters) and add a matching check.
+
 ## Day 39 (follow-up 2) — 2026-12-01
 - **Deploy-time cache busting.** Snehith tested the chat-memory change right after it went live and still saw the old behavior. GitHub Pages serves `js/` and `css/` with `max-age=600`, so a browser that loaded the site before the deploy keeps running the old `main.js` for up to 10 minutes. `deploy.yml` now stamps every local stylesheet/script URL in the published HTML with the commit (`js/main.js?v=<sha7>`), so each deploy is fetched fresh. Source HTML in the repo is unchanged.
 - Re-verified on the live site (Chromium): clicking an answer button inside the chat ("Explore services") and then a header nav link both keep the conversation and the open panel. Also works from `file://`.
