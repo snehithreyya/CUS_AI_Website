@@ -2,6 +2,19 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 41 — 2026-12-07
+- **Search-length page titles + an enforced title check** — closes the "Review `<title>` lengths" Next-up item.
+  - 13 of 25 pages had `<title>`s over ~60 characters (up to 103), which search results cut off. Rewrote them to 34–59 characters, each ending in "| CUS Solution": Careers, Contact, Industries, Services, Students and all eight Insights articles (the " | CUS Solution Insights" suffix is dropped). On-page `<h1>`s, JSON-LD headlines and `feed.xml` titles are unchanged.
+  - Insights articles' `og:title`/`twitter:title` now carry the full article headline (38–79 chars) without the old suffix, so LinkedIn/X previews show the real headline. Other pages' social titles were already short and are unchanged.
+  - `scripts/check-site.mjs` now fails when a `<title>` is outside 15–60 characters (entity-decoded, counted as code points), when two pages share a title, or when an `og:title`/`twitter:title` is empty or over 90. README "Site checks" updated; sitemap `lastmod` bumped for the 13 retitled pages.
+- Verified: `npm run check` passes (25 pages, 1,579 links/assets, 0 errors); a mutated copy with a 74-char title, a 3-char title, a duplicated title and an empty `og:title` reported all four and exited 1; `node --check` on the scripts and `js/main.js`.
+
+### Next up
+- Wire the booking scheduler placeholder to a real Calendly/Cal.com embed when an account URL is available.
+- Wire `ASSISTANT_CONFIG.ragEndpoint` to a live retrieval backend when available; add streaming responses.
+- Testimonials/social-proof section (real, attributable quotes only — none available yet).
+- Add a check that each page's `og:image` file exists and is 1200×630, and that every page sets one.
+
 ## Day 40 — 2026-12-02
 - **Search-snippet-length meta descriptions + an enforced limit** — closes the top "Next up" item.
   - Rewrote all 22 meta descriptions that were over 160 characters to 131–150 characters, keeping each page's key services/terms and the brand name up front. Where a page's `og:description`, `twitter:description` or JSON-LD `description` reused the same long text (service-detail pages and Insights articles), they were updated to match, so link previews and structured data agree with the snippet.

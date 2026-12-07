@@ -6,6 +6,7 @@
 // What it checks:
 //   1. HTML structure: balanced tags, one <title>, one <h1>, <html lang>, meta description,
 //      meta description length (50-160 chars; og/twitter descriptions <= 200),
+//      <title> length (15-60 chars) and uniqueness across pages, og/twitter titles <= 90,
 //      viewport, canonical URL, no duplicate ids, every <img> has an alt attribute,
 //      JSON-LD blocks parse, target="_blank" links carry rel="noopener".
 //   2. Links: every local href/src (pages, CSS, JS, images, fonts, feeds) resolves to a file,
@@ -30,6 +31,17 @@ const RAW_TEXT = new Set(['script', 'style']);
 const DESC_MIN = 50;
 const DESC_MAX = 160;
 const SOCIAL_DESC_MAX = 200;
+// <title> length limits: search results cut titles at roughly 60 characters (~600px).
+const TITLE_MIN = 15;
+const TITLE_MAX = 60;
+const SOCIAL_TITLE_MAX = 90;
+
+const decodeEntities = (s) => s
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&');
+const titleOwners = new Map();
 
 const errors = [];
 const warnings = [];
@@ -124,6 +136,16 @@ for (const file of pages) {
 
   const titles = byName('title');
   if (titles.length !== 1) err(file, `expected exactly 1 <title>, found ${titles.length}`);
+  const titleText = decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '')
+    .replace(/\s+/g, ' ').trim());
+  if (!titleText) err(file, 'empty <title>');
+  else {
+    const len = [...titleText].length;
+    if (len > TITLE_MAX) err(file, `<title> is ${len} characters (max ${TITLE_MAX}); search results will truncate it`);
+    if (len < TITLE_MIN) err(file, `<title> is ${len} characters (min ${TITLE_MIN}); too short to describe the page`);
+    if (titleOwners.has(titleText)) err(file, `<title> "${titleText}" duplicates ${titleOwners.get(titleText)}`);
+    else titleOwners.set(titleText, file);
+  }
 
   const h1s = byName('h1');
   if (h1s.length !== 1) err(file, `expected exactly 1 <h1>, found ${h1s.length}`);
@@ -144,6 +166,12 @@ for (const file of pages) {
     const len = tag ? [...(tag.attrs.content || '').trim()].length : 0;
     if (tag && !len) err(file, `empty <meta ${key}>`);
     if (len > SOCIAL_DESC_MAX) err(file, `${key} is ${len} characters (max ${SOCIAL_DESC_MAX}); link previews will truncate it`);
+  }
+  for (const key of ['og:title', 'twitter:title']) {
+    const tag = metas.find((t) => t.attrs.property === key || t.attrs.name === key);
+    const len = tag ? [...decodeEntities(tag.attrs.content || '').trim()].length : 0;
+    if (tag && !len) err(file, `empty <meta ${key}>`);
+    if (len > SOCIAL_TITLE_MAX) err(file, `${key} is ${len} characters (max ${SOCIAL_TITLE_MAX}); link previews will truncate it`);
   }
   const robots = (metaNamed('robots')?.attrs.content || '').toLowerCase();
   const noindex = robots.includes('noindex');

@@ -52,7 +52,8 @@ rebuild never ships stale styles.
 unbalanced HTML tags; a missing `lang`, viewport, meta description, or canonical URL (and a
 canonical or `og:url` that does not match the page); a meta description outside 50–160
 characters, or an `og:`/`twitter:` description that is empty or over 200; anything other than one `<title>` and one
-`<h1>`; duplicate ids; images without `alt`; `target="_blank"` links without `rel="noopener"`;
+`<h1>`; a `<title>` outside 15–60 characters or reused by another page, or an `og:`/`twitter:` title that is
+empty or over 90; duplicate ids; images without `alt`; `target="_blank"` links without `rel="noopener"`;
 JSON-LD that does not parse; any local `href`/`src` that does not resolve, or a `#fragment` whose
 id is missing on the target page; root-relative URLs (they break under the `/CUS_AI_Website/`
 Pages path); `.html` links in the assistant script (`js/main.js`) that point nowhere; an
