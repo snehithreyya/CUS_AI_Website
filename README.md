@@ -54,7 +54,9 @@ canonical or `og:url` that does not match the page); a meta description outside 
 characters, or an `og:`/`twitter:` description that is empty or over 200; anything other than one `<title>` and one
 `<h1>`; a `<title>` outside 15–60 characters or reused by another page, or an `og:`/`twitter:` title that is
 empty or over 90; duplicate ids; images without `alt`; `target="_blank"` links without `rel="noopener"`;
-JSON-LD that does not parse; any local `href`/`src` that does not resolve, or a `#fragment` whose
+JSON-LD that does not parse; a page without a social share image (`og:image` plus
+`og:image:width`/`height`/`alt`, a matching `twitter:image` and a `summary_large_image` card), or a
+share image that is missing, is not a PNG/JPEG, is not 1200×630 as declared, or is over 5 MB; any local `href`/`src` that does not resolve, or a `#fragment` whose
 id is missing on the target page; root-relative URLs (they break under the `/CUS_AI_Website/`
 Pages path); `.html` links in the assistant script (`js/main.js`) that point nowhere; an
 indexable page missing from `sitemap.xml` (or a sitemap/feed URL with no file, or a `noindex`

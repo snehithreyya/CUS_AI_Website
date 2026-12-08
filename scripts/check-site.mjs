@@ -9,6 +9,9 @@
 //      <title> length (15-60 chars) and uniqueness across pages, og/twitter titles <= 90,
 //      viewport, canonical URL, no duplicate ids, every <img> has an alt attribute,
 //      JSON-LD blocks parse, target="_blank" links carry rel="noopener".
+//      Social share image: every page sets og:image (+ width/height/alt) and a matching
+//      twitter:image with a summary_large_image card; the image is a local PNG/JPEG under
+//      the site URL, exists, is 1200x630 as declared, and is under 5 MB.
 //   2. Links: every local href/src (pages, CSS, JS, images, fonts, feeds) resolves to a file,
 //      and every #fragment link points at an id that exists on the target page.
 //   3. Assistant links: every *.html page referenced from js/main.js exists.
@@ -35,6 +38,46 @@ const SOCIAL_DESC_MAX = 200;
 const TITLE_MIN = 15;
 const TITLE_MAX = 60;
 const SOCIAL_TITLE_MAX = 90;
+// Share image: the size LinkedIn, Facebook and X all render as a large card without cropping.
+const OG_W = 1200;
+const OG_H = 630;
+const OG_MAX_BYTES = 5 * 1024 * 1024;
+const ogImageInfo = new Map(); // local path -> { width, height, bytes, type } | { error }
+
+// Read pixel dimensions from a PNG (IHDR) or JPEG (first SOFn marker) without dependencies.
+function imageSize(buf) {
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47 && buf.toString('ascii', 12, 16) === 'IHDR') {
+    return { type: 'png', width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) { i++; continue; }
+      const marker = buf[i + 1];
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+      const len = buf.readUInt16BE(i + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { type: 'jpeg', height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+      }
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
+function inspectOgImage(path) {
+  if (ogImageInfo.has(path)) return ogImageInfo.get(path);
+  let info;
+  const abs = join(ROOT, path);
+  if (!existsSync(abs)) info = { error: `file ${path} does not exist` };
+  else {
+    const buf = readFileSync(abs);
+    const size = imageSize(buf);
+    info = size ? { ...size, bytes: buf.length } : { error: `${path} is not a PNG or JPEG image` };
+  }
+  ogImageInfo.set(path, info);
+  return info;
+}
 
 const decodeEntities = (s) => s
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -172,6 +215,43 @@ for (const file of pages) {
     const len = tag ? [...decodeEntities(tag.attrs.content || '').trim()].length : 0;
     if (tag && !len) err(file, `empty <meta ${key}>`);
     if (len > SOCIAL_TITLE_MAX) err(file, `${key} is ${len} characters (max ${SOCIAL_TITLE_MAX}); link previews will truncate it`);
+  }
+  // Social share image: link previews fall back to a random page image (or none) without it.
+  const metaVal = (key) => {
+    const tag = metas.find((t) => t.attrs.property === key || t.attrs.name === key);
+    return tag ? (tag.attrs.content || '').trim() : undefined;
+  };
+  const ogImage = metaVal('og:image');
+  if (!ogImage) err(file, 'missing or empty <meta property="og:image">');
+  else {
+    if (!ogImage.startsWith(SITE_URL)) err(file, `og:image ${ogImage} is not an absolute URL under ${SITE_URL}`);
+    else {
+      const imgPath = decodeURIComponent(ogImage.slice(SITE_URL.length).split(/[?#]/)[0]);
+      const info = inspectOgImage(imgPath);
+      if (info.error) err(file, `og:image: ${info.error}`);
+      else {
+        if (info.width !== OG_W || info.height !== OG_H) {
+          err(file, `og:image ${imgPath} is ${info.width}x${info.height}, expected ${OG_W}x${OG_H}`);
+        }
+        if (info.bytes > OG_MAX_BYTES) err(file, `og:image ${imgPath} is ${info.bytes} bytes (max ${OG_MAX_BYTES})`);
+        const w = metaVal('og:image:width');
+        const h = metaVal('og:image:height');
+        if (w === undefined || h === undefined) err(file, 'og:image is missing og:image:width / og:image:height');
+        else if (Number(w) !== info.width || Number(h) !== info.height) {
+          err(file, `og:image:width/height say ${w}x${h}, but ${imgPath} is ${info.width}x${info.height}`);
+        }
+        const declaredType = metaVal('og:image:type');
+        if (declaredType && declaredType !== `image/${info.type}`) {
+          err(file, `og:image:type is ${declaredType}, but ${imgPath} is image/${info.type}`);
+        }
+      }
+    }
+    if (!metaVal('og:image:alt')) err(file, 'missing or empty <meta property="og:image:alt">');
+    const twImage = metaVal('twitter:image');
+    if (!twImage) err(file, 'missing <meta name="twitter:image"> (X falls back to no image)');
+    else if (twImage !== ogImage) err(file, `twitter:image (${twImage}) differs from og:image (${ogImage})`);
+    const card = metaVal('twitter:card');
+    if (card !== 'summary_large_image') err(file, `twitter:card is ${card ?? 'missing'}, expected summary_large_image for a 1200x630 image`);
   }
   const robots = (metaNamed('robots')?.attrs.content || '').toLowerCase();
   const noindex = robots.includes('noindex');

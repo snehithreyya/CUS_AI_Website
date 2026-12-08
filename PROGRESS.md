@@ -2,6 +2,18 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 42 — 2026-12-08
+- **Social share image check** — closes the "og:image exists and is 1200×630" Next-up item, so a page can no longer ship with a blank or cropped LinkedIn/X preview.
+  - `scripts/check-site.mjs` now fails when a page has no `og:image`, `og:image:width`/`height` or `og:image:alt`; when the image URL is not an absolute URL under the site; when the file is missing or not a PNG/JPEG; when its real pixel size (read from the PNG IHDR or JPEG SOF header, still zero dependencies) is not 1200×630 or differs from the declared width/height (or a declared `og:image:type` is wrong); when it is over 5 MB; when `twitter:image` is missing or differs from `og:image`; or when `twitter:card` is not `summary_large_image`. Each image file is read once and cached across pages.
+  - README "Site checks" section updated. No pages needed changes: all 25 already share `assets/og-image.png` (1200×630).
+- Verified: `npm run check` passes (25 pages, 1,579 links/assets, 0 errors); a mutated copy with a wrong declared width, a removed `og:image`, a missing image file, a removed `twitter:image`, a `summary` card and a 600×315 image reported all eight resulting errors and exited 1; `node --check` on the script.
+
+### Next up
+- Wire the booking scheduler placeholder to a real Calendly/Cal.com embed when an account URL is available.
+- Wire `ASSISTANT_CONFIG.ragEndpoint` to a live retrieval backend when available; add streaming responses.
+- Testimonials/social-proof section (real, attributable quotes only — none available yet).
+- Per-page share images (e.g. one per service practice and Insights article) now that the checker guards their size.
+
 ## Day 41 — 2026-12-07
 - **Search-length page titles + an enforced title check** — closes the "Review `<title>` lengths" Next-up item.
   - 13 of 25 pages had `<title>`s over ~60 characters (up to 103), which search results cut off. Rewrote them to 34–59 characters, each ending in "| CUS Solution": Careers, Contact, Industries, Services, Students and all eight Insights articles (the " | CUS Solution Insights" suffix is dropped). On-page `<h1>`s, JSON-LD headlines and `feed.xml` titles are unchanged.
