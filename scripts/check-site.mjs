@@ -18,6 +18,9 @@
 //   4. Sitemap: every indexable page is listed, every listed URL exists, XML parses.
 //   5. RSS feed: every local article link in feed.xml exists.
 //   6. Lighthouse configs: every page is audited by both lighthouserc*.json files.
+//   7. Per-page share images: every page in scripts/share-images.config.json uses its own
+//      assets/og/<slug>.png for og:image and twitter:image, every generated image is used,
+//      and no two pages share an og:image:alt.
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, normalize } from 'node:path';
@@ -404,5 +407,35 @@ for (const cfg of ['lighthouserc.json', 'lighthouserc.mobile.json']) {
 for (const w of warnings) console.warn(`warning  ${w}`);
 for (const e of errors) console.error(`error    ${e}`);
 const linkCount = [...linksByPage.values()].reduce((n, l) => n + l.length, 0);
+// 7. Per-page share images (scripts/share-images.config.json -> assets/og/<slug>.png).
+const SHARE_CFG = 'scripts/share-images.config.json';
+if (existsSync(join(ROOT, SHARE_CFG))) {
+  let shareCfg = null;
+  try { shareCfg = JSON.parse(read(SHARE_CFG)); } catch (e) { err(SHARE_CFG, `invalid JSON: ${e.message}`); }
+  const used = new Set();
+  const alts = new Map();
+  for (const e of shareCfg?.images ?? []) {
+    const rel = `assets/og/${e.slug}.png`;
+    used.add(`${e.slug}.png`);
+    if (!existsSync(join(ROOT, e.page))) { err(SHARE_CFG, `${e.page} does not exist`); continue; }
+    const html = read(e.page);
+    const want = `${SITE_URL}${rel}`;
+    for (const [attr, name] of [['property', 'og:image'], ['name', 'twitter:image']]) {
+      const m = html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`));
+      if (!m || m[1] !== want) err(e.page, `${name} should be its own share image ${rel} (see ${SHARE_CFG})`);
+    }
+    const alt = html.match(/<meta property="og:image:alt" content="([^"]*)"/)?.[1];
+    if (alt) {
+      if (alts.has(alt)) err(e.page, `og:image:alt duplicates ${alts.get(alt)}; describe this page's image`);
+      else alts.set(alt, e.page);
+    }
+  }
+  if (existsSync(join(ROOT, 'assets/og'))) {
+    for (const f of readdirSync(join(ROOT, 'assets/og'))) {
+      if (f.endsWith('.png') && !used.has(f)) err(`assets/og/${f}`, `not listed in ${SHARE_CFG} (unused share image)`);
+    }
+  }
+}
+
 console.log(`\nChecked ${pages.length} pages, ${linkCount} links/assets: ${errors.length} error(s), ${warnings.length} warning(s).`);
 process.exit(errors.length ? 1 : 0);

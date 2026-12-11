@@ -60,8 +60,22 @@ share image that is missing, is not a PNG/JPEG, is not 1200×630 as declared, or
 id is missing on the target page; root-relative URLs (they break under the `/CUS_AI_Website/`
 Pages path); `.html` links in the assistant script (`js/main.js`) that point nowhere; an
 indexable page missing from `sitemap.xml` (or a sitemap/feed URL with no file, or a `noindex`
-page listed); and a page that either Lighthouse config does not audit. When you add a page, run
+page listed); a page in `scripts/share-images.config.json` that does not use its own
+`assets/og/<slug>.png` share image, an unused image in `assets/og/`, or two pages with the same
+`og:image:alt`; and a page that either Lighthouse config does not audit. When you add a page, run
 `npm run check` and it will tell you every place the new page still needs to be wired in.
+
+## Social share images
+Service-practice and Insights pages each have their own 1200×630 LinkedIn/X preview card in
+`assets/og/` (all other pages use `assets/og-image.png`). The cards are rendered from
+`scripts/share-images.config.json` (page, kicker, title, tag line, alt text) with the site's own
+Sora/Inter fonts and logo. To add or change one, edit the config and run:
+
+```
+node scripts/make-share-images.mjs        # renders PNGs + updates og/twitter/JSON-LD image tags (needs Playwright + Chromium)
+python3 scripts/optimize-share-images.py  # 256-colour palette, ~5x smaller (needs Pillow)
+npm run check
+```
 
 ## Quality gate (Lighthouse CI)
 `.github/workflows/lighthouse.yml` audits every page of the site (all 25, including the 404)

@@ -2,6 +2,20 @@
 
 A running log of incremental daily work on the CUS Solution website & AI assistant.
 
+## Day 43 — 2026-12-11
+- **Per-page social share images** — closes the "Per-page share images" Next-up item. Links to the four service practices and the eight Insights articles now preview on LinkedIn/X with their own card instead of the generic site image.
+  - 12 new 1200×630 cards in `assets/og/` (one per service-detail page and Insights article): CUS logo + wordmark, a cyan "Services" / "Insights · <topic>" pill, the page's headline in Sora, a tag line of that practice's real capabilities (service pages), and the site URL — matching the existing `og-image.png` look. ~50 KB each after palette compression (from ~245 KB).
+  - Each page's `og:image`, `twitter:image` and JSON-LD `image` now point at its own card, and `og:image:alt` describes that card. Publisher logo in JSON-LD and all other pages are unchanged.
+  - New `scripts/share-images.config.json` (page, kicker, title, tags, alt), `scripts/make-share-images.mjs` (Playwright renderer using the self-hosted Sora/Inter fonts inlined as data URLs; fails if fonts don't load or text overflows the card; rewrites the page tags) and `scripts/optimize-share-images.py` (Pillow 256-colour quantize). README gains a "Social share images" section.
+  - `scripts/check-site.mjs` now also fails when a configured page doesn't use its own `assets/og/<slug>.png`, when an image in `assets/og/` isn't in the config, or when two pages share an `og:image:alt`. Sitemap `lastmod` bumped for the 12 pages.
+- Verified: viewed rendered cards (correct fonts, no overflow); `npm run check` passes (25 pages, 1,579 links/assets, 0 errors; the existing 1200×630 size check covers the new PNGs); a mutated copy with a page reverted to the default image, a stray PNG and a duplicated alt reported all 4 errors and exited 1; `node --check` on all scripts and `js/main.js`.
+
+### Next up
+- Wire the booking scheduler placeholder to a real Calendly/Cal.com embed when an account URL is available.
+- Wire `ASSISTANT_CONFIG.ragEndpoint` to a live retrieval backend when available; add streaming responses.
+- Testimonials/social-proof section (real, attributable quotes only — none available yet).
+- Share cards for the remaining hub pages (About, Services, Industries, Careers, Students, Insights index) so every page previews with its own headline.
+
 ## Day 42 — 2026-12-08
 - **Social share image check** — closes the "og:image exists and is 1200×630" Next-up item, so a page can no longer ship with a blank or cropped LinkedIn/X preview.
   - `scripts/check-site.mjs` now fails when a page has no `og:image`, `og:image:width`/`height` or `og:image:alt`; when the image URL is not an absolute URL under the site; when the file is missing or not a PNG/JPEG; when its real pixel size (read from the PNG IHDR or JPEG SOF header, still zero dependencies) is not 1200×630 or differs from the declared width/height (or a declared `og:image:type` is wrong); when it is over 5 MB; when `twitter:image` is missing or differs from `og:image`; or when `twitter:card` is not `summary_large_image`. Each image file is read once and cached across pages.

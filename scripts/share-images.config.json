@@ -1,0 +1,101 @@
+{
+  "_comment": "Per-page social share images (1200x630). Regenerate with: node scripts/make-share-images.mjs (needs Playwright + Chromium). Each entry's page gets og:image/twitter:image pointing at assets/og/<slug>.png.",
+  "images": [
+    {
+      "page": "technology-consulting.html",
+      "slug": "technology-consulting",
+      "kicker": "Services",
+      "title": "Technology Consulting",
+      "tags": "Roadmaps · Architecture · Automation · Integration",
+      "alt": "CUS Solution Technology Consulting: transformation roadmaps, architecture, automation and integration"
+    },
+    {
+      "page": "software-development.html",
+      "slug": "software-development",
+      "kicker": "Services",
+      "title": "Software Development",
+      "tags": "Web · APIs & microservices · Mobile · Modernization",
+      "alt": "CUS Solution Software Development: web, APIs and microservices, mobile and modernization"
+    },
+    {
+      "page": "cloud-solutions.html",
+      "slug": "cloud-solutions",
+      "kicker": "Services",
+      "title": "Cloud Solutions",
+      "tags": "AWS · Azure · GCP · Kubernetes · CI/CD",
+      "alt": "CUS Solution Cloud Solutions: AWS, Azure, GCP, Kubernetes and CI/CD"
+    },
+    {
+      "page": "engineering-services.html",
+      "slug": "engineering-services",
+      "kicker": "Services",
+      "title": "Engineering Services",
+      "tags": "Industrial · Supply chain · Operations · Automation",
+      "alt": "CUS Solution Engineering Services: industrial, supply chain, operations and automation engineering"
+    },
+    {
+      "page": "insights-ai-adoption.html",
+      "slug": "insights-ai-adoption",
+      "kicker": "Insights · Data & AI",
+      "title": "From Pilot to Production: A Realistic Path to Enterprise AI",
+      "tags": "",
+      "alt": "Insights article: From Pilot to Production, a realistic path to enterprise AI"
+    },
+    {
+      "page": "insights-cloud-cost.html",
+      "slug": "insights-cloud-cost",
+      "kicker": "Insights · Cloud",
+      "title": "Cutting Cloud Costs Without Slowing Teams Down",
+      "tags": "",
+      "alt": "Insights article: Cutting cloud costs without slowing teams down"
+    },
+    {
+      "page": "insights-cybersecurity-resilience.html",
+      "slug": "insights-cybersecurity-resilience",
+      "kicker": "Insights · Cybersecurity",
+      "title": "Zero Trust Isn't a Product: A Practical Cybersecurity Roadmap",
+      "tags": "",
+      "alt": "Insights article: Zero Trust isn't a product, a practical cybersecurity roadmap"
+    },
+    {
+      "page": "insights-legacy-modernization.html",
+      "slug": "insights-legacy-modernization",
+      "kicker": "Insights · Modernization",
+      "title": "Modernizing Legacy Systems Without a Big-Bang Rewrite",
+      "tags": "",
+      "alt": "Insights article: Modernizing legacy systems without a big-bang rewrite"
+    },
+    {
+      "page": "insights-new-grad-portfolio.html",
+      "slug": "insights-new-grad-portfolio",
+      "kicker": "Insights · Careers",
+      "title": "Building a Standout Tech Portfolio as a New Graduate",
+      "tags": "",
+      "alt": "Insights article: Building a standout tech portfolio as a new graduate"
+    },
+    {
+      "page": "insights-regulated-industries.html",
+      "slug": "insights-regulated-industries",
+      "kicker": "Insights · Industries",
+      "title": "Compliance Isn't a Checkbox: Technology for Regulated Industries",
+      "tags": "",
+      "alt": "Insights article: Compliance isn't a checkbox, technology for regulated industries"
+    },
+    {
+      "page": "insights-sre-reliability.html",
+      "slug": "insights-sre-reliability",
+      "kicker": "Insights · Reliability",
+      "title": "Designing for Reliability: SRE Practices That Scale With You",
+      "tags": "",
+      "alt": "Insights article: Designing for reliability, SRE practices that scale with you"
+    },
+    {
+      "page": "insights-tech-staffing.html",
+      "slug": "insights-tech-staffing",
+      "kicker": "Insights · Staffing",
+      "title": "Contract, Contract-to-Hire, or Direct Hire: Choosing the Right Model",
+      "tags": "",
+      "alt": "Insights article: Contract, contract-to-hire or direct hire, choosing the right staffing model"
+    }
+  ]
+}
